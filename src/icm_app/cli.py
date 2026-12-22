@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -10,9 +11,10 @@ import typer
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
+from rich.text import Text
 
 from icm_app.config import load_settings
-from icm_app.context_loader import build_stage_context
+from icm_app.context_loader import build_stage_context, estimate_tokens
 from icm_app.contract import StageContract, discover_stages, resolve_stage
 from icm_app.runner import StageRunResult, execute_stage
 
@@ -22,6 +24,13 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 console = Console()
+err_console = Console(stderr=True)
+
+
+class PromptPart(str, Enum):
+    all = "all"
+    system = "system"
+    user = "user"
 
 
 def _param_overrides_for_stage(
@@ -282,6 +291,132 @@ def clean_outputs(
                 removed += 1
     console.print(f"Removed [bold]{removed}[/bold] generated artifact file(s).")
 
+
+@app.command("prompt")
+def show_prompt(
+    stage: str = typer.Argument(..., help="Stage number or ID (e.g. 01, 03, 03_filter_articles)."),
+    part: PromptPart = typer.Option(
+        PromptPart.all,
+        "--part",
+        "-p",
+        case_sensitive=False,
+        help="Prompt section to display: all, system, or user.",
+    ),
+    raw: bool = typer.Option(False, "--raw", help="Print plain text without Rich panels (pipe-friendly)."),
+    as_json: bool = typer.Option(
+        False,
+        "--json",
+        help="Print the exact messages JSON payload sent to DeepSeek.",
+    ),
+    n: int | None = typer.Option(None, "--n", help="Stage 01: override number of labs."),
+    workspace: Path | None = typer.Option(None, "--workspace", "-w", help="ICM workspace root."),
+) -> None:
+    """Display the rendered system/user prompt for a selected ICM stage."""
+    if raw and as_json:
+        err_console.print("[red]Use either --raw or --json, not both.[/red]")
+        raise typer.Exit(code=1)
+
+    settings = load_settings(workspace)
+    stages = discover_stages(settings.workspace_root)
+    try:
+        contract = resolve_stage(stages, stage)
+    except ValueError as exc:
+        err_console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1)
+
+    if contract.executor == "script":
+        if as_json:
+            typer.echo(
+                json.dumps(
+                    {
+                        "stage_id": contract.stage_id,
+                        "executor": "script",
+                        "script": contract.script,
+                        "params": contract.params,
+                        "messages": [],
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+            return
+        msg = (
+            f"Stage {contract.stage_id} uses local script executor ({contract.script}) "
+            f"and sends no LLM prompt (0 tokens).\n"
+            f"Params: {json.dumps(contract.params)}"
+        )
+        if raw:
+            typer.echo(msg)
+        else:
+            console.print(
+                Panel(
+                    Text(msg),
+                    title=f"[yellow]{contract.stage_id} — Script Stage (No LLM Prompt)[/yellow]",
+                    border_style="yellow",
+                )
+            )
+        return
+
+    overrides = {"n": n} if (n is not None and "n" in contract.params) else None
+    bundle = build_stage_context(
+        contract=contract,
+        workspace_root=settings.workspace_root,
+        param_overrides=overrides,
+        allow_missing_inputs=True,
+    )
+
+    missing_inputs = [item.rel_path for item in bundle.items if not item.exists]
+    if missing_inputs:
+        warn_target = err_console if (raw or as_json) else console
+        warn_target.print(
+            "[yellow]Warning:[/yellow] Missing Layer 4 input(s): "
+            f"{', '.join(missing_inputs)}. Preview omits upstream data."
+        )
+
+    if as_json:
+        messages: list[dict[str, str]] = []
+        if part in (PromptPart.all, PromptPart.system):
+            messages.append({"role": "system", "content": bundle.system_prompt})
+        if part in (PromptPart.all, PromptPart.user):
+            messages.append({"role": "user", "content": bundle.user_prompt})
+        typer.echo(json.dumps(messages, indent=2, ensure_ascii=False))
+        return
+
+    if raw:
+        if part == PromptPart.system:
+            typer.echo(bundle.system_prompt)
+        elif part == PromptPart.user:
+            typer.echo(bundle.user_prompt)
+        else:
+            typer.echo(f"=== SYSTEM ===\n{bundle.system_prompt}\n\n=== USER ===\n{bundle.user_prompt}")
+        return
+
+    sys_tokens = estimate_tokens(bundle.system_prompt)
+    user_tokens = estimate_tokens(bundle.user_prompt)
+
+    if part in (PromptPart.all, PromptPart.system):
+        console.print(
+            Panel(
+                Text(bundle.system_prompt),
+                title=f"[bold cyan]SYSTEM PROMPT[/bold cyan] — {contract.stage_id} (~{sys_tokens} tokens)",
+                border_style="cyan",
+            )
+        )
+    if part in (PromptPart.all, PromptPart.user):
+        console.print(
+            Panel(
+                Text(bundle.user_prompt),
+                title=f"[bold green]USER PROMPT[/bold green] — {contract.stage_id} (~{user_tokens} tokens)",
+                border_style="green",
+            )
+        )
+
+    loaded_count = sum(1 for item in bundle.items if item.exists)
+    console.print(
+        f"Total estimated prompt: [bold]{bundle.total_estimated_tokens}[/bold] tokens "
+        f"| Loaded files: {loaded_count}/{len(bundle.items)} "
+        f"| Params: [dim]{json.dumps(bundle.params)}[/dim]"
+    )
 
 if __name__ == "__main__":
     app()

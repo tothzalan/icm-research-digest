@@ -1,0 +1,84 @@
+{
+    "lab": [
+        {
+            "name": "OpenAI",
+            "url": "https://openai.com/news/"
+        },
+        {
+            "name": "Anthropic",
+            "url": "https://www.anthropic.com/research"
+        },
+        {
+            "name": "Google DeepMind",
+            "url": "https://deepmind.google/discover/blog/"
+        },
+        {
+            "name": "Google Research",
+            "url": "https://research.google/blog/"
+        },
+        {
+            "name": "Meta AI",
+            "url": "https://ai.meta.com/blog/"
+        },
+        {
+            "name": "Microsoft Research",
+            "url": "https://www.microsoft.com/en-us/research/blog/"
+        },
+        {
+            "name": "Apple Machine Learning Research",
+            "url": "https://machinelearning.apple.com/"
+        },
+        {
+            "name": "Amazon Science",
+            "url": "https://www.amazon.science/blog"
+        },
+        {
+            "name": "NVIDIA Research",
+            "url": "https://developer.nvidia.com/blog/"
+        },
+        {
+            "name": "IBM Research",
+            "url": "https://research.ibm.com/blog"
+        },
+        {
+            "name": "Hugging Face",
+            "url": "https://huggingface.co/blog"
+        },
+        {
+            "name": "Mistral AI",
+            "url": "https://mistral.ai/news/"
+        },
+        {
+            "name": "Cohere",
+            "url": "https://cohere.com/blog"
+        },
+        {
+            "name": "Together AI",
+            "url": "https://www.together.ai/blog"
+        },
+        {
+            "name": "Qwen (Alibaba Cloud) ",
+            "url": "https://qwenlm.github.io/blog/"
+        },
+        {
+            "name": "Salesforce AI Research",
+            "url": "https://blog.salesforceairesearch.com/"
+        },
+        {
+            "name": "EleutherAI",
+            "url": "https://blog.eleuther.ai/"
+        },
+        {
+            "name": "Berkeley AI Research (BAIR) ",
+            "url": "https://bair.berkeley.edu/blog/"
+        },
+        {
+            "name": "Stanford AI Lab (SAIL) ",
+            "url": "https://ai.stanford.edu/blog/"
+        },
+        {
+            "name": "Carnegie Mellon University Machine Learning Department",
+            "url": "https://blog.ml.cmu.edu/"
+        }
+    ]
+}

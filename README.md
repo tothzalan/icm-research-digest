@@ -37,6 +37,11 @@ uv run icm list
 uv run icm inspect 01
 uv run icm inspect 03
 
+# Preview the exact rendered system/user prompt for an LLM stage
+uv run icm prompt 01 --n 5
+uv run icm prompt 03 --part system --raw
+uv run icm prompt 01 --json
+
 # Run interactively with Human-in-the-Loop (HITL) review gates between stages
 uv run icm run --n 8
 
