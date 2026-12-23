@@ -156,11 +156,18 @@ def test_full_four_stage_pipeline_with_grounding(tmp_path: Path) -> None:
     assert len(labs_out["lab"]) == 2
     assert res1.summary_output and res1.summary_output.is_file()
     assert res1.meta_output.is_file()
+    assert res1.prompt_output and res1.prompt_output.is_file()
+    prompt_text = res1.prompt_output.read_text(encoding="utf-8")
+    assert "<!-- SYSTEM PROMPT -->" in prompt_text
+    assert "Stage 01: Generate AI Research Labs" in prompt_text
+    assert "<!-- USER PROMPT -->" in prompt_text
+    assert '<file layer="L3" path="labs.json">' in prompt_text
 
     # Stage 02 (script executor — 0 LLM calls)
     res2 = execute_stage(stages[1], settings, llm_client=fake_llm)
     assert res2.executor == "script"
     assert res2.usage is None
+    assert res2.prompt_output is None
     assert len(fake_llm.calls) == 1
 
     # Stage 03 (verifies hallucinated URL is dropped)
@@ -170,6 +177,7 @@ def test_full_four_stage_pipeline_with_grounding(tmp_path: Path) -> None:
     assert selected_out["selected"][0]["id"] == "art-001"
     assert selected_out["selected"][0]["url"] == "https://www.anthropic.com/research/building-effective-agents"
     assert res3.summary_output and res3.summary_output.is_file()
+    assert res3.prompt_output and res3.prompt_output.is_file()
 
     # Stage 04
     res4 = execute_stage(stages[3], settings, llm_client=fake_llm)
@@ -177,4 +185,5 @@ def test_full_four_stage_pipeline_with_grounding(tmp_path: Path) -> None:
     assert "# AI Agents Research Digest" in digest_text
     assert "Building Effective Agents" in digest_text
     assert res4.meta_output.is_file()
+    assert res4.prompt_output and res4.prompt_output.is_file()
     assert len(fake_llm.calls) == 3

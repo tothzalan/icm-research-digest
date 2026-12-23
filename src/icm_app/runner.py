@@ -42,6 +42,7 @@ class StageRunResult:
     estimated_tokens: int
     usage: dict[str, int] | None
     summary_line: str
+    prompt_output: Path | None = None
 
 
 def _validate_and_normalize_labs(payload: dict[str, Any]) -> dict[str, Any]:
@@ -198,6 +199,33 @@ def _write_run_meta(
     meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _write_prompt(
+    prompt_path: Path,
+    system_prompt: str,
+    user_prompts: str | list[str],
+) -> None:
+    """Save the rendered system and user prompt(s) to Layer 4 output for auditability."""
+    if isinstance(user_prompts, str):
+        user_section = user_prompts.strip()
+    elif len(user_prompts) == 1:
+        user_section = user_prompts[0].strip()
+    else:
+        sections = [
+            f"<!-- Batch {idx}/{len(user_prompts)} -->\n{prompt.strip()}"
+            for idx, prompt in enumerate(user_prompts, start=1)
+        ]
+        user_section = "\n\n---\n\n".join(sections)
+
+    content = (
+        "<!-- SYSTEM PROMPT -->\n"
+        f"{system_prompt.strip()}\n\n"
+        "<!-- USER PROMPT -->\n"
+        f"{user_section}\n"
+    )
+    prompt_path.parent.mkdir(parents=True, exist_ok=True)
+    prompt_path.write_text(content, encoding="utf-8")
+
+
 def _execute_script_stage(
     contract: StageContract,
     settings: Settings,
@@ -214,6 +242,7 @@ def _execute_script_stage(
     primary_path = root / contract.primary_output
     summary_path = (root / contract.summary_output) if contract.summary_output else None
     meta_path = root / contract.meta_output
+    prompt_path = root / contract.prompt_output
     primary_path.parent.mkdir(parents=True, exist_ok=True)
 
     cmd = [
@@ -309,6 +338,8 @@ def _execute_filter_stage_batched(
     total_tokens = 0
     estimated_tokens = 0
     loaded_files: list[str] = []
+    system_prompt = ""
+    user_prompts: list[str] = []
     model_used = llm_client.model
 
     for batch in batches:
@@ -320,6 +351,8 @@ def _execute_filter_stage_batched(
         )
         loaded_files = [item.rel_path for item in bundle.items if item.exists]
         estimated_tokens += bundle.total_estimated_tokens
+        system_prompt = bundle.system_prompt
+        user_prompts.append(bundle.user_prompt)
 
         resp = llm_client.complete(
             system_prompt=bundle.system_prompt,
@@ -349,6 +382,7 @@ def _execute_filter_stage_batched(
     primary_path = root / contract.primary_output
     summary_path = (root / contract.summary_output) if contract.summary_output else None
     meta_path = root / contract.meta_output
+    prompt_path = root / contract.prompt_output
     primary_path.parent.mkdir(parents=True, exist_ok=True)
 
     primary_path.write_text(
@@ -363,6 +397,7 @@ def _execute_filter_stage_batched(
         "completion_tokens": total_completion,
         "total_tokens": total_tokens,
     }
+    _write_prompt(prompt_path, system_prompt, user_prompts)
     _write_run_meta(
         meta_path=meta_path,
         contract=contract,
@@ -380,6 +415,7 @@ def _execute_filter_stage_batched(
         primary_output=primary_path,
         summary_output=summary_path,
         meta_output=meta_path,
+        prompt_output=prompt_path,
         loaded_files=loaded_files,
         estimated_tokens=estimated_tokens,
         usage=usage,
@@ -424,6 +460,7 @@ def execute_stage(
     primary_path = root / contract.primary_output
     summary_path = (root / contract.summary_output) if contract.summary_output else None
     meta_path = root / contract.meta_output
+    prompt_path = root / contract.prompt_output
     primary_path.parent.mkdir(parents=True, exist_ok=True)
 
     summary_line = f"Wrote {contract.primary_output}."
@@ -444,6 +481,7 @@ def execute_stage(
         summary_line = f"Generated Markdown artifact ({line_count} lines)."
 
     loaded_files = [item.rel_path for item in bundle.items if item.exists]
+    _write_prompt(prompt_path, bundle.system_prompt, bundle.user_prompt)
     _write_run_meta(
         meta_path=meta_path,
         contract=contract,
@@ -461,6 +499,7 @@ def execute_stage(
         primary_output=primary_path,
         summary_output=summary_path,
         meta_output=meta_path,
+        prompt_output=prompt_path,
         loaded_files=loaded_files,
         estimated_tokens=bundle.total_estimated_tokens,
         usage=resp.usage_dict(),

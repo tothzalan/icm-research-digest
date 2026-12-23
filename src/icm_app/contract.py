@@ -35,6 +35,11 @@ class StageContract:
         output_dir = Path(self.primary_output).parent
         return str(output_dir / "_run_meta.json")
 
+    @property
+    def prompt_output(self) -> str:
+        output_dir = Path(self.primary_output).parent
+        return str(output_dir / "_prompt.md")
+
 
 def parse_stage_contract(context_path: Path) -> StageContract:
     """Parse a stages/NN_*/CONTEXT.md file with YAML frontmatter."""
