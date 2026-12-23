@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from icm_app.contract import StageContract
 
 PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
-
+TOKENIZER_MODEL_ID = "deepseek-ai/DeepSeek-V4.1-Flash"
 
 @dataclass(frozen=True)
 class LoadedContextItem:
@@ -31,10 +33,37 @@ class StageContextBundle:
     params: dict[str, Any]
 
 
+@lru_cache(maxsize=1)
+def _get_tokenizer() -> Any | None:
+    """Lazy-load the DeepSeek tokenizer, preferring local cache and falling back to None."""
+    os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
+    os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
+    try:
+        from transformers import AutoTokenizer
+        from transformers.utils import logging as hf_logging
+    except ImportError:
+        return None
+
+    hf_logging.set_verbosity_error()
+    for local_only in (True, False):
+        try:
+            return AutoTokenizer.from_pretrained(
+                TOKENIZER_MODEL_ID,
+                local_files_only=local_only,
+                trust_remote_code=True,
+            )
+        except Exception:
+            continue
+    return None
+
+
 def estimate_tokens(text: str) -> int:
-    """Fast heuristic token estimator (~4 chars/token for English/JSON/Markdown)."""
+    """Count tokens using the DeepSeek tokenizer, with a ~4 chars/token fallback."""
     if not text:
         return 0
+    tok = _get_tokenizer()
+    if tok is not None:
+        return len(tok.encode(text, add_special_tokens=False))
     return max(1, (len(text) + 3) // 4)
 
 

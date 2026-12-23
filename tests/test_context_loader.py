@@ -6,7 +6,8 @@ import json
 import shutil
 from pathlib import Path
 
-from icm_app.context_loader import build_stage_context
+from icm_app import context_loader
+from icm_app.context_loader import build_stage_context, estimate_tokens
 from icm_app.contract import discover_stages, resolve_stage
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[1]
@@ -83,3 +84,10 @@ def test_stage_03_compacts_articles_json(tmp_path: Path) -> None:
     assert "SECRET_TELEMETRY_MARKER" not in bundle.user_prompt
     # Root labs.json should NOT be loaded into Stage 03
     assert all(item.rel_path != "labs.json" for item in bundle.items)
+
+
+def test_estimate_tokens_empty_and_offline_fallback(monkeypatch) -> None:
+    assert estimate_tokens("") == 0
+
+    monkeypatch.setattr(context_loader, "_get_tokenizer", lambda: None)
+    assert estimate_tokens("abcd" * 5) == 5
