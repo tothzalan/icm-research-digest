@@ -91,6 +91,7 @@ def _ground_selected_articles(
     selected_raw: list[dict[str, Any]],
     crawled_articles: list[dict[str, Any]],
     max_selected: int,
+    min_score: int
 ) -> list[dict[str, Any]]:
     """Ground Stage 03 selections against Stage 02 crawled articles to eliminate hallucinated URLs."""
     by_id = {str(a.get("id")): a for a in crawled_articles if a.get("id")}
@@ -119,6 +120,9 @@ def _ground_selected_articles(
         depth = str(item.get("recommended_depth") or ("deep-read" if score >= 8 else "skim")).lower()
         if depth not in ("deep-read", "skim"):
             depth = "deep-read" if score >= 8 else "skim"
+
+        if score < min_score:
+            continue
 
         concepts = item.get("agent_concepts")
         if not isinstance(concepts, list):
@@ -382,6 +386,7 @@ def _execute_filter_stage_batched(
         )
 
     merged_params = {**contract.params, **(param_overrides or {})}
+    min_score = int(merged_params.get("min_score", 6))
     max_selected = int(merged_params.get("max_selected", 8))
 
     batches = [
@@ -445,7 +450,7 @@ def _execute_filter_stage_batched(
             skipped_notes.append(str(parsed["skipped_summary"]))
         combined_selected.extend(parsed.get("selected") or [])
 
-    grounded = _ground_selected_articles(combined_selected, all_articles, max_selected=max_selected)
+    grounded = _ground_selected_articles(combined_selected, all_articles, max_selected=max_selected, min_score=min_score)
     output_payload = {
         "profile_focus": profile_focus,
         "total_evaluated": len(all_articles),

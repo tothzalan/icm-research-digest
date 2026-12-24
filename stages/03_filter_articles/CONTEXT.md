@@ -26,7 +26,7 @@ Evaluate the crawled research blog articles in `stages/02_crawl_blogs/output/art
 1. Review `_config/profile.md` and `stages/03_filter_articles/references/scoring_rubric.md`.
 2. Inspect every candidate article provided in the input JSON.
 3. Score each genuinely relevant article from `1` to `10` based on its engineering depth and learning value for AI agents.
-4. Select up to **{{max_selected}}** articles scoring at least **{{min_score}}**, ordered from highest score to lowest. If fewer than {{max_selected}} articles meet `min_score`, select only those that genuinely qualify (or the top 3 closest technical articles if the crawl set is very small, clearly noting why in `relevance_reason`).
+4. Include genuinely relevant candidate articles (up to **{{max_selected}}** per batch), ordered from highest score to lowest. Score strictly and consistently against `scoring_rubric.md` without inflating scores; the pipeline runner enforces the final score threshold deterministically.
 5. **Strict Grounding Rule**: Every selected article MUST copy the exact `id`, `lab`, `title`, `url`, and `published_at` verbatim from the input `articles.json`. NEVER invent, alter, or guess URLs or titles.
 6. Return **only** a single valid JSON object matching this exact schema:
 
