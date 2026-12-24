@@ -1,0 +1,104 @@
+{
+    "articles": [
+        {
+            "id": "art-001",
+            "lab": "OpenAI",
+            "title": "Opening an OpenAI Office in Canada",
+            "url": "https://openai.com/index/opening-an-openai-office-in-canada",
+            "published_at": "2026-12-22",
+            "excerpt": "We’re excited to announce a new office in Toronto, deepening our commitment to Canada and its economy. Toronto’s exceptional talent and vibrant technology community make it a natural place for OpenAI to grow. Our expansion will create new opportunities for Canadians to contribute to our mission of ensuring that artificial general intelligence benefits all of humanity. “Canada is one of the go-to places today. It has exceptional talent and a long history of playing a leading role in AI on the global stage. We’re excited to grow our team in Toronto substantially, create new jobs, and open up many more opportunities for Canadians to build their careers in AI at home. OpenAI is proud of our existing partnerships in the Canadian tech and business community, and our dialogue with the government, and we look forward to helping build out the AI economy in Canada and around the world.” —George Osborne, Head of OpenAI for Countries “OpenAI’s expansion of its international offices from London to Singapore and now to Toronto recognizes Toronto’s global importance as a centre of AI research and innovation. Bringing OpenAI’s network to Toronto will create new opportunities for Canadian talent…",
+            "source": "rss",
+            "expected_selected": false
+        },
+        {
+            "id": "art-002",
+            "lab": "Test",
+            "title": "Building Reliable Agent Evals",
+            "url": "https://example.com/index/reliable-agent-evals",
+            "published_at": "2026-12-23",
+            "excerpt": "In the age of LLMs, it's really important to learn how to build evals. Let us show you how it can be done! We walk through task-completion graders, trajectory assertions for tool calls, and regression harnesses for multi-step coding agents.",
+            "source": "rss",
+            "expected_selected": true
+        },
+        {
+            "id": "art-003",
+            "lab": "Anthropic",
+            "title": "Context Scoping and Tool-Use Loops for Coding Agents",
+            "url": "https://example.com/index/context-scoping-coding-agents",
+            "published_at": "2026-12-21",
+            "excerpt": "A practical engineering breakdown of filesystem-based context isolation, sandboxing bash tools, and preventing context rot in long-horizon software engineering agents.",
+            "source": "rss",
+            "expected_selected": true
+        },
+        {
+            "id": "art-004",
+            "lab": "Anthropic",
+            "title": "Will Claude discover dark matter? No, but it can help (a lot)",
+            "url": "https://www.anthropic.com/research/will-claude-discover-dark-matter",
+            "published_at": "2026-12-22",
+            "excerpt": "In this guest post, Ben Safdi, a theoretical particle physics professor at UC Berkeley who focuses on understanding the microscopic nature of dark matter, shares how he and his collaborators are using Claude to accelerate the process of discovering dark matter by developing the Cal Axion LC (CAL) experiment.",
+            "source": "html",
+            "expected_selected": false
+        },
+        {
+            "id": "art-014",
+            "lab": "Google DeepMind",
+            "title": "Lyria 4: Evolving music generation into co-production",
+            "url": "https://deepmind.google/blog/lyria-4-evolving-music-generation-into-co-production/",
+            "published_at": "2026-12-15",
+            "excerpt": "Deep musical understanding, exceptional editing, and studio-grade sound — built to collaborate with musicians from first spark to finished track. We're introducing Lyria 4, our newest music model designed to work like a collaborator in the studio. You can build songs around your own audio recordings, rewrite specific sections, and swap instrument stems without starting from scratch. Try Lyria 4 today in Google Flow Music, Google AI Studio, the Gemini API, and the Gemini app. Today, we're introducing Lyria 4, our newest music model, built to work like a collaborator in the studio. A song rarely arrives in one take. It takes shape through a back-and-forth creative process: a hummed hook, a drum groove, a rewritten verse, an arrangement you adjust until it locks in. Early AI music models skipped all of that. You typed a prompt, got a clip, and started over if anything was off. Lyria 4 changes that. It plans a song before it generates, builds around your own recordings, and lets you change a single section or instrument while keeping everything that already works. Starting today, it's rolling out in Google Flow Music , the Gemini API , Google AI Studio , and the Gemini app for…",
+            "source": "rss",
+            "expected_selected": false
+        },
+        {
+            "id": "art-018",
+            "lab": "Hugging Face",
+            "title": "The finest Qwen4 harness adapters: a single LoRA adapter for efficient agentic coding at every reasoning level",
+            "url": "https://huggingface.co/blog/qwen4-harness-adapters",
+            "published_at": "2026-12-18",
+            "excerpt": "Think like high , spend like low . On SWE-bench Pro Hard, our Qwen4-35B-A3B harness adapter at high reasoning effort uses 21% fewer output tokens per solved attempt than the base model at low . At high , both models achieve a solve rate of 69.3% (avg@3, the mean solve rate over three attempts per task). Figure 1 shows how accuracy and token use change as you switch between low , high and xhigh . The model card compares the adapter with the base model. The chart uses a different set of tasks for token counts because it includes only those solved by every model shown. Figure 1 . Each line connects the three reasoning levels for one model. Switch benchmarks to compare the runs. Get the adapter or run the merged GGUF locally with llama.cpp. Harness adapters are small sets of weights trained with reinforcement learning (RL) inside an agent harness, the software that gives the model its prompts and tools. We use low-rank adaptation (LoRA) to train those weights while keeping the base model frozen. An adapter can reduce the number of output tokens and tool calls per solved task. It can also improve scores on benchmarks like Terminal-Bench 2.1 and SWE-bench Pro. Since releasing our first…",
+            "source": "rss",
+            "expected_selected": true
+        },
+        {
+            "id": "art-022",
+            "lab": "Meta AI",
+            "title": "Reimagining Independence: How Meta’s AI Models Are Helping the University of Pittsburgh Transform Assistive Robotics",
+            "url": "https://ai.meta.com/blog/assistive-robotics-university-of-pittsburgh-sam-dino/",
+            "published_at": null,
+            "excerpt": "In the heart of Pittsburgh, a quiet revolution is underway — one that promises to redefine what independence means for people with disabilities. At the center of this movement is the Human Engineering Research Laboratories (HERL) , a pioneering institute at the University of Pittsburgh, now leading an initiative with up to $41.5 million in funding from the Advanced Research Projects Agency for Health (ARPA-H) , a US research funding agency established to support transformative biomedical and health breakthroughs. With support from ARPA-H, the HERL team and ATDev , a pioneer in innovative assistive technology, are building the Robotic Assistive Mobility and Manipulation Platform Providing Independence for People with Disabilities (RAMMP), blending cutting-edge robotics, artificial intelligence, and user-centered design. For the estimated 5.5 million wheelchair users in the United States , preservation of mobility ensures individual opportunity and participation in everyday life. When assistive technology does not reflect the complexity of the real world, it can undermine confidence, independence, and physical safety. The statistics are sobering: over 100,000 wheelchair-related…",
+            "source": "html",
+            "expected_selected": false
+        },
+        {
+            "id": "art-027",
+            "lab": "Microsoft Research",
+            "title": "Research Shaping the Future of AI: Microsoft at NeurIPS 2026",
+            "url": "https://www.microsoft.com/en-us/research/blog/research-shaping-the-future-of-ai-microsoft-at-neurips-2026/",
+            "published_at": "2026-12-11",
+            "excerpt": "At NeurIPS 2026, research from across Microsoft explores some of AI’s most consequential questions, from how intelligent systems perceive and reason to how their performance can be evaluated reliably. Spanning foundational discoveries and practical advances, the work points toward AI that is more capable, efficient, and trustworthy, while illuminating the challenges that remain. Microsoft’s ambition is to advance AI that can transform how people work, how businesses operate, and how governments serve their communities. With Microsoft services and products reaching billions of people worldwide, the company has an opportunity to bring advances in AI research to extraordinary scale, along with a responsibility to help make AI more capable, reliable, efficient, and trustworthy. Research across Microsoft supports that ambition, bringing together scientists and engineers working on nearly every aspect of AI, from foundational questions about learning and reasoning to practical advances in intelligent systems. At the Conference on Neural Information Processing Systems (NeurIPS) 2026, Microsoft researchers and their collaborators have 175 accepted papers, including seven selected for…",
+            "source": "rss",
+            "expected_selected": false
+        },
+        {
+            "id": "art-039",
+            "lab": "Qwen (Alibaba Cloud)",
+            "title": "GSPO: Towards Scalable Reinforcement Learning for Language Models",
+            "url": "https://qwenlm.github.io/blog/gspo/",
+            "published_at": "2025-07-27",
+            "excerpt": "PAPER DISCORD Introduction Reinforcement Learning (RL) has emerged as a pivotal paradigm for scaling language models and enhancing their deep reasoning and problem-solving capabilities. To scale RL, the foremost prerequisite is maintaining stable and robust training dynamics. However, we observe that existing RL algorithms (such as GRPO) exhibit severe instability issues during long training and lead to irreversible model collapse, hindering further performance improvements with increased compute. To enable successful RL scaling, we propose the Group Sequence Policy Optimization (GSPO) algorithm.",
+            "source": "rss",
+            "expected_selected": true
+        },
+        {
+            "id": "art-011",
+            "lab": "Google DeepMind",
+            "title": "Bringing real-time security oversight to AI agents",
+            "url": "https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents/",
+            "published_at": "2026-12-22",
+            "excerpt": "Google DeepMind shares an early assessment of its built-in security oversight agent—combining AI reasoning, code-based rules, and Google security tools.",
+            "source": "rss",
+            "expected_selected": true
+        }
+    ]
+}

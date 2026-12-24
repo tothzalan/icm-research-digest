@@ -16,6 +16,7 @@ from rich.text import Text
 from icm_app.config import load_settings
 from icm_app.context_loader import build_stage_context, estimate_tokens
 from icm_app.contract import StageContract, discover_stages, resolve_stage
+from icm_app.evals import run_stage03_eval
 from icm_app.runner import StageRunResult, execute_stage
 
 app = typer.Typer(
@@ -417,6 +418,85 @@ def show_prompt(
         f"| Loaded files: {loaded_count}/{len(bundle.items)} "
         f"| Params: [dim]{json.dumps(bundle.params)}[/dim]"
     )
+
+
+@app.command("eval")
+def eval_stage(
+    dataset: Path | None = typer.Option(
+        None,
+        "--dataset",
+        "-d",
+        help="Path to labeled golden articles JSON (defaults to evals/golden_articles.json).",
+    ),
+    min_score: int | None = typer.Option(
+        None, "--min-score", help="Override Stage 03 min_score parameter for this eval."
+    ),
+    max_selected: int | None = typer.Option(
+        None, "--max-selected", help="Override Stage 03 max_selected parameter for this eval."
+    ),
+    save: Path | None = typer.Option(
+        None, "--save", help="Optional path to write the JSON eval report."
+    ),
+    workspace: Path | None = typer.Option(None, "--workspace", "-w", help="ICM workspace root."),
+) -> None:
+    """Evaluate Stage 03 article filtering against a labeled golden dataset."""
+    settings = load_settings(workspace)
+    overrides: dict[str, Any] = {}
+    if min_score is not None:
+        overrides["min_score"] = min_score
+    if max_selected is not None:
+        overrides["max_selected"] = max_selected
+
+    try:
+        with console.status("Running Stage 03 evaluation against DeepSeek..."):
+            report = run_stage03_eval(
+                settings=settings,
+                dataset_path=dataset,
+                param_overrides=overrides or None,
+            )
+    except Exception as exc:
+        err_console.print(f"[bold red]Eval failed:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    table = Table(title="Stage 03 Eval — Article Filtering")
+    table.add_column("ID", style="bold cyan", width=8)
+    table.add_column("Title")
+    table.add_column("Expected")
+    table.add_column("Actual")
+    table.add_column("Score", justify="right")
+    table.add_column("Result")
+
+    for case in report.cases:
+        exp_str = "[green]select[/green]" if case.expected_selected else "[dim]skip[/dim]"
+        act_str = "[green]selected[/green]" if case.actual_selected else "[dim]skipped[/dim]"
+        score_str = f"{case.score}/10" if case.score is not None else "—"
+        res_str = "[green]PASS[/green]" if case.passed else "[bold red]FAIL[/bold red]"
+        table.add_row(case.id, case.title, exp_str, act_str, score_str, res_str)
+
+    console.print(table)
+    console.print(
+        f"Accuracy: [bold]{report.accuracy:.0%}[/bold] ({report.passed_cases}/{report.total_cases}) "
+        f"| Precision: [bold]{report.precision:.2f}[/bold] "
+        f"| Recall: [bold]{report.recall:.2f}[/bold] "
+        f"| F1: [bold]{report.f1:.2f}[/bold] "
+        f"| Grounding errors: {report.grounding_errors}"
+    )
+    if report.usage:
+        console.print(
+            f"[dim]Tokens: prompt={report.usage['prompt_tokens']} "
+            f"(cache_hit={report.usage.get('cache_hit_tokens', 0)}), "
+            f"completion={report.usage['completion_tokens']} | "
+            f"Latency: {report.latency_ms} ms[/dim]"
+        )
+
+    if save:
+        save.parent.mkdir(parents=True, exist_ok=True)
+        save.write_text(json.dumps(report.to_dict(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        console.print(f"Saved eval report to [cyan]{save}[/cyan]")
+
+    if not report.all_passed:
+        raise typer.Exit(code=1)
+
 
 if __name__ == "__main__":
     app()
