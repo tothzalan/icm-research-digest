@@ -57,6 +57,10 @@ uv run icm run --from-stage 02
 # Check stage completion timestamps and token usage
 uv run icm status
 
+# Evaluate Stage 03 filtering against evals/golden_articles.json (isolated, won't overwrite live outputs)
+uv run icm eval
+uv run icm eval --min-score 7 --save evals/results/latest.json
+
 # Clean generated Layer 4 stage outputs
 uv run icm clean
 ```
@@ -64,5 +68,9 @@ uv run icm clean
 ## Development & Tests
 
 ```bash
+# Unit & integration tests (offline/mocked)
 uv run pytest -v
+
+# Live Stage 03 relevance eval against DeepSeek
+uv run icm eval
 ```
