@@ -37,7 +37,18 @@ class FakeDeepSeekClient:
                     {"name": "Hugging Face", "url": "https://huggingface.co/blog"},
                 ]
             }
-            return LLMResponse(json.dumps(payload), self.model, 300, 80, 380)
+            return LLMResponse(
+                json.dumps(payload),
+                self.model,
+                300,
+                80,
+                380,
+                cache_hit_tokens=200,
+                cache_miss_tokens=100,
+                latency_ms=420.5,
+                attempts=1,
+                finish_reason="stop",
+            )
 
         if "Stage 03: Filter Articles for Reader Profile" in system_prompt:
             # Include one grounded article and one hallucinated URL to verify grounding drops the fake one
@@ -162,6 +173,15 @@ def test_full_four_stage_pipeline_with_grounding(tmp_path: Path) -> None:
     assert "Stage 01: Generate AI Research Labs" in prompt_text
     assert "<!-- USER PROMPT -->" in prompt_text
     assert '<file layer="L3" path="labs.json">' in prompt_text
+    meta1 = json.loads(res1.meta_output.read_text(encoding="utf-8"))
+    assert meta1["usage"]["cache_hit_tokens"] == 200
+    assert meta1["usage"]["cache_miss_tokens"] == 100
+    assert meta1["telemetry"]["latency_ms"] >= 0
+    assert meta1["telemetry"]["llm_latency_ms"] == 420.5
+    assert meta1["telemetry"]["cache_hit_rate"] == round(200 / 300, 4)
+    assert meta1["telemetry"]["output_bytes"] > 0
+    assert meta1["context_layer_tokens"]["L0"] > 0
+    assert meta1["stage_metrics"]["labs_count"] == 2
 
     # Stage 02 (script executor — 0 LLM calls)
     res2 = execute_stage(stages[1], settings, llm_client=fake_llm)
@@ -169,6 +189,10 @@ def test_full_four_stage_pipeline_with_grounding(tmp_path: Path) -> None:
     assert res2.usage is None
     assert res2.prompt_output is None
     assert len(fake_llm.calls) == 1
+    meta2 = json.loads(res2.meta_output.read_text(encoding="utf-8"))
+    assert meta2["telemetry"]["api_calls"] == 0
+    assert meta2["telemetry"]["latency_ms"] >= 0
+    assert meta2["stage_metrics"]["articles_total"] == 2
 
     # Stage 03 (verifies hallucinated URL is dropped)
     res3 = execute_stage(stages[2], settings, llm_client=fake_llm)

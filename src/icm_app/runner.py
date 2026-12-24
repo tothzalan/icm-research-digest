@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -173,6 +174,14 @@ def _render_selection_report(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _layer_token_breakdown(items: list[Any]) -> dict[str, int]:
+    breakdown: dict[str, int] = {}
+    for item in items:
+        if item.exists:
+            breakdown[item.layer] = breakdown.get(item.layer, 0) + item.estimated_tokens
+    return breakdown
+
+
 def _write_run_meta(
     meta_path: Path,
     contract: StageContract,
@@ -181,8 +190,38 @@ def _write_run_meta(
     estimated_tokens: int,
     model: str | None,
     usage: dict[str, int] | None,
+    latency_ms: float,
+    llm_latency_ms: float | None = None,
+    api_calls: int = 0,
+    attempts: int = 0,
+    finish_reasons: list[str | None] | None = None,
+    context_breakdown: dict[str, int] | None = None,
+    primary_output_path: Path | None = None,
+    stage_metrics: dict[str, Any] | None = None,
 ) -> None:
-    meta = {
+    telemetry: dict[str, Any] = {
+        "latency_ms": round(latency_ms, 2),
+        "llm_latency_ms": round(llm_latency_ms, 2) if llm_latency_ms is not None else None,
+        "api_calls": api_calls,
+        "attempts": attempts,
+    }
+    if finish_reasons:
+        cleaned_reasons = [r for r in finish_reasons if r]
+        if cleaned_reasons:
+            telemetry["finish_reasons"] = cleaned_reasons
+
+    if usage:
+        prompt_toks = usage.get("prompt_tokens", 0)
+        cache_hit = usage.get("cache_hit_tokens", 0)
+        telemetry["cache_hit_rate"] = round(cache_hit / prompt_toks, 4) if prompt_toks > 0 else 0.0
+        telemetry["estimated_vs_actual_prompt_ratio"] = (
+            round(prompt_toks / estimated_tokens, 3) if estimated_tokens > 0 else None
+        )
+
+    if primary_output_path and primary_output_path.is_file():
+        telemetry["output_bytes"] = primary_output_path.stat().st_size
+
+    meta: dict[str, Any] = {
         "stage_id": contract.stage_id,
         "title": contract.title,
         "executor": contract.executor,
@@ -190,8 +229,11 @@ def _write_run_meta(
         "ran_at": datetime.now(timezone.utc).isoformat(),
         "params": params,
         "loaded_context_files": loaded_files,
+        "context_layer_tokens": context_breakdown or {},
         "estimated_prompt_tokens": estimated_tokens,
         "usage": usage,
+        "telemetry": telemetry,
+        "stage_metrics": stage_metrics or {},
         "primary_output": contract.primary_output,
         "summary_output": contract.summary_output,
     }
@@ -231,6 +273,7 @@ def _execute_script_stage(
     settings: Settings,
     param_overrides: dict[str, Any] | None = None,
 ) -> StageRunResult:
+    stage_t0 = time.perf_counter()
     root = settings.workspace_root
     validate_stage_inputs(contract, root)
 
@@ -282,6 +325,15 @@ def _execute_script_stage(
         *contract.references,
         *contract.inputs,
     ]
+    stage_metrics: dict[str, Any] = {}
+    if primary_path.is_file():
+        try:
+            script_out = json.loads(primary_path.read_text(encoding="utf-8"))
+            if isinstance(script_out, dict) and isinstance(script_out.get("stats"), dict):
+                stage_metrics = dict(script_out["stats"])
+        except Exception:
+            pass
+
     _write_run_meta(
         meta_path=meta_path,
         contract=contract,
@@ -290,6 +342,12 @@ def _execute_script_stage(
         estimated_tokens=0,
         model=None,
         usage=None,
+        latency_ms=(time.perf_counter() - stage_t0) * 1000,
+        llm_latency_ms=None,
+        api_calls=0,
+        attempts=1,
+        primary_output_path=primary_path,
+        stage_metrics=stage_metrics,
     )
 
     return StageRunResult(
@@ -312,6 +370,7 @@ def _execute_filter_stage_batched(
     llm_client: LLMClientProtocol,
     param_overrides: dict[str, Any] | None = None,
 ) -> StageRunResult:
+    stage_t0 = time.perf_counter()
     root = settings.workspace_root
     articles_path = root / contract.inputs[0]
     crawled_data = json.loads(articles_path.read_text(encoding="utf-8"))
@@ -336,7 +395,14 @@ def _execute_filter_stage_batched(
     total_prompt = 0
     total_completion = 0
     total_tokens = 0
+    total_cache_hit = 0
+    total_cache_miss = 0
+    total_reasoning = 0
+    total_llm_latency_ms = 0.0
+    total_attempts = 0
+    finish_reasons: list[str | None] = []
     estimated_tokens = 0
+    context_breakdown: dict[str, int] = {}
     loaded_files: list[str] = []
     system_prompt = ""
     user_prompts: list[str] = []
@@ -351,6 +417,8 @@ def _execute_filter_stage_batched(
         )
         loaded_files = [item.rel_path for item in bundle.items if item.exists]
         estimated_tokens += bundle.total_estimated_tokens
+        for layer, tok in _layer_token_breakdown(bundle.items).items():
+            context_breakdown[layer] = context_breakdown.get(layer, 0) + tok
         system_prompt = bundle.system_prompt
         user_prompts.append(bundle.user_prompt)
 
@@ -363,6 +431,12 @@ def _execute_filter_stage_batched(
         total_prompt += resp.prompt_tokens
         total_completion += resp.completion_tokens
         total_tokens += resp.total_tokens
+        total_cache_hit += resp.cache_hit_tokens
+        total_cache_miss += resp.cache_miss_tokens
+        total_reasoning += resp.reasoning_tokens
+        total_llm_latency_ms += resp.latency_ms
+        total_attempts += resp.attempts
+        finish_reasons.append(resp.finish_reason)
 
         parsed = json.loads(resp.content)
         if parsed.get("profile_focus"):
@@ -396,6 +470,9 @@ def _execute_filter_stage_batched(
         "prompt_tokens": total_prompt,
         "completion_tokens": total_completion,
         "total_tokens": total_tokens,
+        "cache_hit_tokens": total_cache_hit,
+        "cache_miss_tokens": total_cache_miss,
+        "reasoning_tokens": total_reasoning,
     }
     _write_prompt(prompt_path, system_prompt, user_prompts)
     _write_run_meta(
@@ -406,6 +483,18 @@ def _execute_filter_stage_batched(
         estimated_tokens=estimated_tokens,
         model=model_used,
         usage=usage,
+        latency_ms=(time.perf_counter() - stage_t0) * 1000,
+        llm_latency_ms=total_llm_latency_ms,
+        api_calls=len(batches),
+        attempts=total_attempts,
+        finish_reasons=finish_reasons,
+        context_breakdown=context_breakdown,
+        primary_output_path=primary_path,
+        stage_metrics={
+            "total_evaluated": len(all_articles),
+            "selected_count": len(grounded),
+            "batches": len(batches),
+        },
     )
 
     return StageRunResult(
@@ -433,6 +522,7 @@ def execute_stage(
     llm_client: LLMClientProtocol | None = None,
 ) -> StageRunResult:
     """Execute a single ICM stage contract (either local script or DeepSeek LLM)."""
+    stage_t0 = time.perf_counter()
     root = settings.workspace_root
     validate_stage_inputs(contract, root)
 
@@ -464,10 +554,12 @@ def execute_stage(
     primary_path.parent.mkdir(parents=True, exist_ok=True)
 
     summary_line = f"Wrote {contract.primary_output}."
+    stage_metrics: dict[str, Any] = {}
     if expect_json:
         parsed = json.loads(resp.content)
         if primary_path.name == "labs.json":
             parsed = _validate_and_normalize_labs(parsed)
+            stage_metrics["labs_count"] = len(parsed["lab"])
             summary_line = f"Generated {len(parsed['lab'])} AI research labs."
             if summary_path:
                 summary_path.write_text(_render_labs_summary(parsed), encoding="utf-8")
@@ -478,6 +570,7 @@ def execute_stage(
     else:
         primary_path.write_text(resp.content.strip() + "\n", encoding="utf-8")
         line_count = len(resp.content.strip().splitlines())
+        stage_metrics["line_count"] = line_count
         summary_line = f"Generated Markdown artifact ({line_count} lines)."
 
     loaded_files = [item.rel_path for item in bundle.items if item.exists]
@@ -490,6 +583,14 @@ def execute_stage(
         estimated_tokens=bundle.total_estimated_tokens,
         model=resp.model,
         usage=resp.usage_dict(),
+        latency_ms=(time.perf_counter() - stage_t0) * 1000,
+        llm_latency_ms=resp.latency_ms,
+        api_calls=1,
+        attempts=resp.attempts,
+        finish_reasons=[resp.finish_reason],
+        context_breakdown=_layer_token_breakdown(bundle.items),
+        primary_output_path=primary_path,
+        stage_metrics=stage_metrics,
     )
 
     return StageRunResult(
