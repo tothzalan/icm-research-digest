@@ -68,3 +68,42 @@ jobs:
             --include "*/output/*" \
             --exclude "*/output/.gitkeep" \
             --endpoint-url "${{ secrets.R2_ENDPOINT }}"
+
+          cat <<EOF > latest.json
+          {
+            "run_id": "${{ github.run_id }}",
+            "prefix": "icm-digest-${{ github.run_id }}",
+            "updated_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "stages": [
+              "01_generate_labs",
+              "02_crawl_blogs",
+              "03_filter_articles",
+              "04_generate_digest"
+            ]
+          }
+          EOF
+
+          aws s3 cp latest.json "s3://${{ secrets.R2_BUCKET }}/latest.json" \
+            --content-type "application/json" \
+            --cache-control "no-cache" \
+            --endpoint-url "${{ secrets.R2_ENDPOINT }}"
+
+          aws s3 cp "s3://${{ secrets.R2_BUCKET }}/runs.json" runs.json \
+            --endpoint-url "${{ secrets.R2_ENDPOINT }}" || echo "[]" > runs.json
+
+          python3 -c '
+          import json, os
+          run_id = os.environ["GITHUB_RUN_ID"]
+          try:
+              data = json.load(open("runs.json"))
+              runs = data if isinstance(data, list) else data.get("runs", [])
+          except Exception:
+              runs = []
+          runs = [run_id] + [r for r in runs if r != run_id]
+          json.dump({"runs": runs[:50]}, open("runs.json", "w"), indent=2)
+          '
+
+          aws s3 cp runs.json "s3://${{ secrets.R2_BUCKET }}/runs.json" \
+            --content-type "application/json" \
+            --cache-control "no-cache" \
+            --endpoint-url "${{ secrets.R2_ENDPOINT }}"
