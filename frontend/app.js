@@ -13,6 +13,8 @@
     stages: {},
     digestMd: "",
     selectedPromptStage: null,
+    selectedInspectorStage: "03_filter_articles",
+    selectedInspectorLayer: "ALL",
     rawPrompt: false,
   };
 
@@ -26,6 +28,12 @@
     views: Array.from(document.querySelectorAll(".view")),
     digestContent: document.getElementById("digest-content"),
     digestMetaPills: document.getElementById("digest-meta-pills"),
+    funnelKpis: document.getElementById("funnel-kpis"),
+    funnelChart: document.getElementById("funnel-chart"),
+    inspectorStagePills: document.getElementById("inspector-stage-pills"),
+    inspectorLayerPills: document.getElementById("inspector-layer-pills"),
+    inspectorSummary: document.getElementById("inspector-summary"),
+    inspectorFiles: document.getElementById("inspector-files"),
     promptStagePills: document.getElementById("prompt-stage-pills"),
     promptStageInfo: document.getElementById("prompt-stage-info"),
     promptRawToggle: document.getElementById("prompt-raw-toggle"),
@@ -413,6 +421,7 @@
 
       renderHeader();
       renderDigest();
+      renderFunnel();
       renderPromptViewer();
       renderTelemetry();
     } catch (err) {
@@ -454,6 +463,253 @@
       return;
     }
     els.digestContent.innerHTML = renderMarkdown(state.digestMd);
+  }
+
+  function inferLayerFromPath(path) {
+    if (path === "WORKSPACE.md") return "L0";
+    if (path === "CONTEXT.md" || /^stages\/[^/]+\/CONTEXT\.md$/.test(path)) return "L2";
+    if (/^stages\/[^/]+\/output\//.test(path)) return "L4";
+    return "L3";
+  }
+
+  function formatK(n) {
+    if (!n) return "0";
+    return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+  }
+
+  function renderFunnel() {
+    const stageIds = Object.keys(state.stages);
+    const stages = stageIds.map((id) => state.stages[id]).filter((s) => s.meta);
+    if (!stages.length) {
+      els.funnelKpis.innerHTML = "";
+      els.funnelChart.innerHTML = `<p class="muted">No stage metadata available.</p>`;
+      els.inspectorFiles.innerHTML = "";
+      return;
+    }
+
+    const s03 = state.stages["03_filter_articles"]?.meta;
+    const s04 = state.stages["04_generate_digest"]?.meta;
+    const s02 = state.stages["02_crawl_blogs"]?.meta;
+
+    const p03 = s03?.usage?.prompt_tokens || s03?.estimated_prompt_tokens || 0;
+    const p04 = s04?.usage?.prompt_tokens || s04?.estimated_prompt_tokens || 0;
+    const promptDropPct = p03 > 0 ? (((p03 - p04) / p03) * 100).toFixed(1) : "0.0";
+
+    const l4_03 = s03?.context_layer_tokens?.L4 || 0;
+    const l4_04 = s04?.context_layer_tokens?.L4 || 0;
+    const l4DropPct = l4_03 > 0 ? (((l4_03 - l4_04) / l4_03) * 100).toFixed(1) : "0.0";
+
+    const crawled = s02?.stage_metrics?.articles_total ?? s03?.stage_metrics?.total_evaluated ?? "—";
+    const selected = s03?.stage_metrics?.selected_count ?? "—";
+
+    els.funnelKpis.innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">Stage 03 → 04 Prompt Funnel</div>
+        <div class="kpi-value">${formatK(p03)} → ${formatK(p04)}</div>
+        <div class="kpi-sub">-${promptDropPct}% prompt tokens (${formatNumber(p03)} → ${formatNumber(p04)})</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">L4 Artifact Compression</div>
+        <div class="kpi-value">${formatK(l4_03)} → ${formatK(l4_04)}</div>
+        <div class="kpi-sub">-${l4DropPct}% L4 tokens fed into Stage 04</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Article Signal Funnel</div>
+        <div class="kpi-value">${escapeHtml(crawled)} → ${escapeHtml(selected)}</div>
+        <div class="kpi-sub">Crawled articles filtered to high-signal picks</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Script Offload (Stage 02)</div>
+        <div class="kpi-value">0 LLM tok</div>
+        <div class="kpi-sub">${formatBytes(s02?.telemetry?.output_bytes)} crawled deterministically</div>
+      </div>
+    `;
+
+    const maxTokens = Math.max(
+      1,
+      ...stages.map((s) => {
+        const layers = s.meta.context_layer_tokens || {};
+        const layerSum = (layers.L0 || 0) + (layers.L2 || 0) + (layers.L3 || 0) + (layers.L4 || 0);
+        return Math.max(layerSum, s.meta.usage?.prompt_tokens || 0, s.meta.estimated_prompt_tokens || 0);
+      })
+    );
+
+    if (!state.selectedInspectorStage || !state.stages[state.selectedInspectorStage]) {
+      state.selectedInspectorStage = state.stages["03_filter_articles"] ? "03_filter_articles" : stages[0].id;
+    }
+
+    els.funnelChart.innerHTML = stages
+      .map((s) => {
+        const m = s.meta;
+        const active = s.id === state.selectedInspectorStage ? "active" : "";
+        const layers = m.context_layer_tokens || {};
+        const l0 = layers.L0 || 0;
+        const l2 = layers.L2 || 0;
+        const l3 = layers.L3 || 0;
+        const l4 = layers.L4 || 0;
+        const layerSum = l0 + l2 + l3 + l4;
+        const actualPrompt = m.usage?.prompt_tokens || m.estimated_prompt_tokens || 0;
+
+        const isScript = m.executor === "script";
+        const metricSummary = Object.entries(m.stage_metrics || {})
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(" • ");
+
+        let trackHtml = "";
+        if (isScript) {
+          trackHtml = `<div class="funnel-script-bar">Script executor — 0 LLM tokens (${formatBytes(m.telemetry?.output_bytes)} output)</div>`;
+        } else {
+          const segs = [
+            { key: "L0", val: l0, cls: "layer-l0" },
+            { key: "L2", val: l2, cls: "layer-l2" },
+            { key: "L3", val: l3, cls: "layer-l3" },
+            { key: "L4", val: l4, cls: "layer-l4" },
+          ];
+          trackHtml = segs
+            .filter((seg) => seg.val > 0)
+            .map((seg) => {
+              const pct = (seg.val / maxTokens) * 100;
+              const label = pct >= 7 ? `${seg.key} ${formatK(seg.val)}` : "";
+              return `<div class="funnel-seg ${seg.cls}" style="width:${pct.toFixed(2)}%" title="${seg.key}: ${formatNumber(seg.val)} tokens">${label}</div>`;
+            })
+            .join("");
+        }
+
+        const l4Share = layerSum > 0 ? `${((l4 / layerSum) * 100).toFixed(0)}% L4` : "";
+        const deltaNote =
+          s.id === "04_generate_digest" && p03 > 0
+            ? `<span class="funnel-delta">-${promptDropPct}% vs Stage 03</span>`
+            : "";
+
+        return `
+          <div class="funnel-row ${active}" data-stage="${escapeHtml(s.id)}">
+            <div class="funnel-row-head">
+              <span class="funnel-stage-title">${escapeHtml(s.id)} — ${escapeHtml(m.title || "")}</span>
+              <span class="funnel-stage-stats">${isScript ? "script" : `${formatNumber(actualPrompt)} prompt tokens`}</span>
+            </div>
+            <div class="funnel-track">${trackHtml}</div>
+            <div class="funnel-row-foot">
+              <span>${escapeHtml(metricSummary || "—")}</span>
+              ${l4Share ? `<span>${l4Share}</span>` : ""}
+              ${deltaNote}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    els.funnelChart.querySelectorAll(".funnel-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        state.selectedInspectorStage = row.dataset.stage;
+        renderFunnel();
+      });
+    });
+
+    renderLayerInspector();
+  }
+
+  function renderLayerInspector() {
+    const stageIds = Object.keys(state.stages);
+    els.inspectorStagePills.innerHTML = stageIds
+      .map((id) => {
+        const active = id === state.selectedInspectorStage ? "active" : "";
+        return `<button class="stage-pill ${active}" data-stage="${escapeHtml(id)}" type="button">${escapeHtml(id)}</button>`;
+      })
+      .join("");
+
+    els.inspectorStagePills.querySelectorAll(".stage-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedInspectorStage = btn.dataset.stage;
+        renderFunnel();
+      });
+    });
+
+    const layers = ["ALL", "L0", "L2", "L3", "L4"];
+    els.inspectorLayerPills.innerHTML = layers
+      .map((l) => {
+        const active = l === state.selectedInspectorLayer ? "active" : "";
+        const label = l === "ALL" ? "All Layers" : l;
+        return `<button class="stage-pill ${active}" data-layer="${l}" type="button">${label}</button>`;
+      })
+      .join("");
+
+    els.inspectorLayerPills.querySelectorAll(".stage-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedInspectorLayer = btn.dataset.layer;
+        renderLayerInspector();
+      });
+    });
+
+    const stage = state.stages[state.selectedInspectorStage];
+    if (!stage?.meta) {
+      els.inspectorSummary.innerHTML = "";
+      els.inspectorFiles.innerHTML = `<p class="muted">Select a stage to inspect its context layers.</p>`;
+      return;
+    }
+
+    const layerTokens = stage.meta.context_layer_tokens || {};
+    els.inspectorSummary.innerHTML = ["L0", "L2", "L3", "L4"]
+      .map((l) => {
+        const val = layerTokens[l] || 0;
+        return `<span class="pill"><span class="swatch layer-${l.toLowerCase()}" style="vertical-align:middle;margin-right:5px;"></span>${l}: ${formatNumber(val)} tok</span>`;
+      })
+      .join("");
+
+    const promptFilesMap = new Map();
+    for (const f of stage.promptParsed?.files || []) {
+      promptFilesMap.set(f.path, f);
+    }
+
+    const sysText = stage.promptParsed?.systemText || "";
+    const sysDivider = "\n\n---\n\n";
+    const divIdx = sysText.indexOf(sysDivider);
+    const l0Text = divIdx !== -1 ? sysText.slice(0, divIdx).trim() : sysText;
+    const l2Text = divIdx !== -1 ? sysText.slice(divIdx + sysDivider.length).trim() : "";
+
+    const loadedPaths = stage.meta.loaded_context_files || [];
+    const items = loadedPaths.map((path) => {
+      const pf = promptFilesMap.get(path);
+      const layer = pf?.layer || inferLayerFromPath(path);
+      let content = pf?.content || "";
+      if (!content && layer === "L0" && l0Text) {
+        content = l0Text;
+      } else if (!content && layer === "L2" && l2Text) {
+        content = l2Text;
+      }
+      return { path, layer, content };
+    });
+
+    const filtered =
+      state.selectedInspectorLayer === "ALL"
+        ? items
+        : items.filter((it) => it.layer === state.selectedInspectorLayer);
+
+    if (!filtered.length) {
+      els.inspectorFiles.innerHTML = `<p class="muted">No context files in ${escapeHtml(state.selectedInspectorLayer)} for this stage.</p>`;
+      return;
+    }
+
+    els.inspectorFiles.innerHTML = filtered
+      .map((it) => {
+        const badgeCls = `layer-badge-${it.layer.toLowerCase()}`;
+        const approxTok = it.content ? `~${formatNumber(Math.round(it.content.length / 4))} tok` : "metadata only";
+        return `
+          <details class="context-file">
+            <summary>
+              <span><span class="layer-badge ${badgeCls}">${escapeHtml(it.layer)}</span>${escapeHtml(it.path)}</span>
+              <span class="muted">${approxTok}</span>
+            </summary>
+            <div class="context-file-content">
+              ${
+                it.content
+                  ? `<pre class="prompt-raw">${escapeHtml(it.content)}</pre>`
+                  : `<p class="muted">Content not embedded in _prompt.md (script stage input).</p>`
+              }
+            </div>
+          </details>
+        `;
+      })
+      .join("");
   }
 
   function renderPromptViewer() {

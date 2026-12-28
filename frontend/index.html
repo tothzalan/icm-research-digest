@@ -36,6 +36,9 @@
       <button class="tab active" data-tab="digest" role="tab" aria-selected="true">
         Digest
       </button>
+      <button class="tab" data-tab="funnel" role="tab" aria-selected="false">
+        Context Funnel
+      </button>
       <button class="tab" data-tab="prompts" role="tab" aria-selected="false">
         Prompt Viewer
       </button>
@@ -58,6 +61,39 @@
         <article id="digest-content" class="markdown-body">
           <p class="muted">Loading digest…</p>
         </article>
+      </div>
+    </section>
+
+    <!-- CONTEXT FUNNEL & LAYER INSPECTOR -->
+    <section id="view-funnel" class="view" role="tabpanel">
+      <div class="kpi-grid" id="funnel-kpis"></div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>L0–L4 Context Funnel</h2>
+            <p class="panel-sub">Proportional prompt token budget by ICM context layer across pipeline stages. Click a stage to inspect its layers.</p>
+          </div>
+          <div class="layer-legend" id="funnel-legend">
+            <span class="legend-item"><span class="swatch layer-l0"></span>L0 Identity</span>
+            <span class="legend-item"><span class="swatch layer-l2"></span>L2 Contract</span>
+            <span class="legend-item"><span class="swatch layer-l3"></span>L3 References</span>
+            <span class="legend-item"><span class="swatch layer-l4"></span>L4 Artifacts</span>
+          </div>
+        </div>
+        <div id="funnel-chart" class="funnel-chart"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Layer Inspector</h2>
+          <div class="toolbar-actions">
+            <div class="stage-pills" id="inspector-stage-pills"></div>
+          </div>
+        </div>
+        <div class="inspector-filters" id="inspector-layer-pills"></div>
+        <div id="inspector-summary" class="inspector-summary"></div>
+        <div id="inspector-files" class="inspector-files"></div>
       </div>
     </section>
 
