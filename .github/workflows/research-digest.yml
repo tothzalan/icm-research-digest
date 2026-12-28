@@ -55,3 +55,16 @@ jobs:
           path: |
             stages/*/output/*
             !stages/*/output/.gitkeep
+
+      - name: Upload stage outputs to Cloudflare R2
+        if: always()
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          aws s3 sync stages/ "s3://${{ secrets.R2_BUCKET }}/icm-digest-${{ github.run_id }}/" \
+            --exclude "*" \
+            --include "*/output/*" \
+            --exclude "*/output/.gitkeep" \
+            --endpoint-url "${{ secrets.R2_ENDPOINT }}"
