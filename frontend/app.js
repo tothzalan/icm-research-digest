@@ -138,7 +138,7 @@
           rows.push(`<tr>${cells}</tr>`);
           i++;
         }
-        out.push(`<table><thead><tr>${headers}</tr></thead><tbody>${rows.join("")}</tbody></table>`);
+        out.push(`<div class="table-wrap"><table><thead><tr>${headers}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`);
         continue;
       }
 

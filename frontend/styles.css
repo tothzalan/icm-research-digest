@@ -212,6 +212,8 @@ a:hover {
   border-radius: 10px;
   padding: 1.1rem 1.25rem;
   margin-bottom: 1rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel.compact {
@@ -296,13 +298,13 @@ a:hover {
 
 .prompt-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
 }
 
 @media (max-width: 960px) {
   .prompt-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -310,16 +312,19 @@ a:hover {
   max-height: 70vh;
   overflow: auto;
   font-size: 0.86rem;
+  min-width: 0;
 }
 
 .prompt-raw {
   margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: break-word;
   font-family: var(--mono);
   font-size: 0.8rem;
   line-height: 1.5;
   color: var(--heading);
+  max-width: 100%;
 }
 
 .context-file {
@@ -336,9 +341,11 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
   font-size: 0.82rem;
   font-family: var(--mono);
+  overflow-wrap: anywhere;
 }
 
 .context-file summary:hover {
@@ -429,7 +436,55 @@ a:hover {
 }
 
 .table-wrap {
+  width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .topbar-inner {
+    padding: 0.75rem 0.85rem 0.5rem;
+  }
+
+  .source-controls {
+    width: 100%;
+  }
+
+  .source-controls input,
+  .source-controls select.run-select {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .tabs {
+    padding: 0 0.75rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    white-space: nowrap;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.84rem;
+  }
+
+  .container {
+    padding: 0.75rem;
+  }
+
+  .panel {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .prompt-body {
+    max-height: none;
+  }
 }
 
 .data-table {
@@ -507,7 +562,8 @@ a:hover {
 }
 
 .markdown-body table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   margin: 0.85rem 0;
   font-size: 0.84rem;
@@ -517,6 +573,13 @@ a:hover {
 .markdown-body td {
   border: 1px solid var(--border);
   padding: 0.45rem 0.65rem;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.markdown-body a,
+.markdown-body code {
+  overflow-wrap: break-word;
 }
 
 .markdown-body th {
