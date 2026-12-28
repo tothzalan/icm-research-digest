@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ICM Research Digest — Run Viewer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">ICM</span>
+        <div>
+          <h1>AI Research Digest</h1>
+          <p id="run-subtitle" class="subtitle">Loading latest run…</p>
+        </div>
+      </div>
+
+      <div class="source-controls">
+        <label class="source-label" for="r2-url-input">R2 Public URL</label>
+        <input
+          id="r2-url-input"
+          type="url"
+          placeholder="https://pub-xxxx.r2.dev (blank = local)"
+          spellcheck="false"
+        />
+        <select id="run-select" class="run-select" aria-label="Select run">
+          <option value="">Latest (latest.json)</option>
+        </select>
+        <button id="load-btn" class="btn btn-primary" type="button">Load</button>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab active" data-tab="digest" role="tab" aria-selected="true">
+        Digest
+      </button>
+      <button class="tab" data-tab="prompts" role="tab" aria-selected="false">
+        Prompt Viewer
+      </button>
+      <button class="tab" data-tab="telemetry" role="tab" aria-selected="false">
+        Telemetry
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="status-banner" class="banner hidden" role="status"></div>
+
+    <!-- DIGEST VIEW -->
+    <section id="view-digest" class="view active" role="tabpanel">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Latest Daily Digest</h2>
+          <div class="meta-pills" id="digest-meta-pills"></div>
+        </div>
+        <article id="digest-content" class="markdown-body">
+          <p class="muted">Loading digest…</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- PROMPT VIEWER -->
+    <section id="view-prompts" class="view" role="tabpanel">
+      <div class="toolbar">
+        <div class="stage-pills" id="prompt-stage-pills"></div>
+        <div class="toolbar-actions">
+          <label class="toggle">
+            <input type="checkbox" id="prompt-raw-toggle" />
+            <span>Raw Markdown</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="prompt-stage-info" class="panel compact hidden"></div>
+
+      <div class="prompt-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>System Prompt</h3>
+            <button class="btn btn-ghost btn-sm" id="copy-system-btn" type="button">Copy</button>
+          </div>
+          <div id="system-prompt-body" class="prompt-body">
+            <p class="muted">Select an LLM stage to inspect its system prompt.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>User Prompt &amp; Context Files</h3>
+            <button class="btn btn-ghost btn-sm" id="copy-user-btn" type="button">Copy</button>
+          </div>
+          <div id="user-prompt-body" class="prompt-body">
+            <p class="muted">Select an LLM stage to inspect its user prompt.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TELEMETRY VIEW -->
+    <section id="view-telemetry" class="view" role="tabpanel">
+      <div class="kpi-grid" id="telemetry-kpis"></div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Cache Hit vs Miss (LLM Stages)</h2>
+        </div>
+        <div id="cache-bars" class="bar-list"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Stage Breakdown</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="telemetry-table">
+            <thead>
+              <tr>
+                <th>Stage</th>
+                <th>Executor / Model</th>
+                <th class="num">Prompt</th>
+                <th class="num">Completion</th>
+                <th class="num">Total</th>
+                <th class="num">Cache Hit</th>
+                <th class="num">Hit Rate</th>
+                <th class="num">Latency</th>
+                <th class="num">Output</th>
+                <th>Context Layers</th>
+                <th>Metrics</th>
+              </tr>
+            </thead>
+            <tbody id="telemetry-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
