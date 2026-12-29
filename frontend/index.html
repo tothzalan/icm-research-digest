@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ICM Research Digest — Run Viewer</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <header class="topbar">
@@ -18,17 +18,11 @@
       </div>
 
       <div class="source-controls">
-        <label class="source-label" for="r2-url-input">R2 Public URL</label>
-        <input
-          id="r2-url-input"
-          type="url"
-          placeholder="https://pub-xxxx.r2.dev (blank = local)"
-          spellcheck="false"
-        />
+        <label class="source-label" for="run-select">Run</label>
         <select id="run-select" class="run-select" aria-label="Select run">
           <option value="">Latest (latest.json)</option>
         </select>
-        <button id="load-btn" class="btn btn-primary" type="button">Load</button>
+        <button id="load-btn" class="btn btn-primary" type="button">Refresh</button>
       </div>
     </div>
 
@@ -173,7 +167,7 @@
     </section>
   </main>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

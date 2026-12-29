@@ -98,9 +98,8 @@ a:hover {
   color: var(--muted);
 }
 
-.source-controls input,
 .source-controls select {
-  width: 260px;
+  width: 220px;
   max-width: 65vw;
   background: var(--surface);
   color: var(--text);
@@ -108,10 +107,6 @@ a:hover {
   border-radius: 6px;
   padding: 0.42rem 0.65rem;
   font-size: 0.84rem;
-}
-
-.source-controls select.run-select {
-  width: 205px;
   cursor: pointer;
 }
 
@@ -451,9 +446,9 @@ a:hover {
     width: 100%;
   }
 
-  .source-controls input,
-  .source-controls select.run-select {
-    width: 100%;
+  .source-controls select {
+    flex: 1;
+    width: auto;
     max-width: 100%;
   }
 

@@ -19,7 +19,6 @@
   };
 
   const els = {
-    r2Input: document.getElementById("r2-url-input"),
     runSelect: document.getElementById("run-select"),
     loadBtn: document.getElementById("load-btn"),
     runSubtitle: document.getElementById("run-subtitle"),
@@ -930,23 +929,16 @@
     });
 
     els.loadBtn.addEventListener("click", async () => {
-      state.r2BaseUrl = els.r2Input.value.trim();
       state.runIdOverride = els.runSelect.value;
-      localStorage.setItem("icm_r2_base_url", state.r2BaseUrl);
       localStorage.setItem("icm_r2_run_id", state.runIdOverride);
       await refreshRunList();
       loadAllData();
     });
 
     els.runSelect.addEventListener("change", () => {
-      state.r2BaseUrl = els.r2Input.value.trim();
       state.runIdOverride = els.runSelect.value;
       localStorage.setItem("icm_r2_run_id", state.runIdOverride);
       loadAllData();
-    });
-
-    els.r2Input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") els.loadBtn.click();
     });
 
     els.copySystemBtn.addEventListener("click", async () => {
@@ -963,16 +955,14 @@
   async function init() {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get("r2");
-    const fromStorage = localStorage.getItem("icm_r2_base_url");
     const fromConfig = window.ICM_CONFIG?.r2BaseUrl || "";
 
     const runQuery = params.get("run");
     const runStorage = localStorage.getItem("icm_r2_run_id");
 
-    state.r2BaseUrl = (fromQuery ?? fromStorage ?? fromConfig).trim();
+    state.r2BaseUrl = (fromQuery ?? fromConfig).trim();
     state.runIdOverride = normalizeRunId(runQuery ?? runStorage ?? "");
 
-    els.r2Input.value = state.r2BaseUrl;
     renderRunOptions([]);
 
     setupEvents();
